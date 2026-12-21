@@ -1,5 +1,10 @@
 # Rooms come from `dh_thermostats` in the host's jinja2config.yaml (Dutch Hill only; empty elsewhere)
-<% set rooms = dh_thermostats | default([]) | rejectattr('away_sensor', 'equalto', false) | list -%>
+<% set rooms = [] -%>
+<% for r in dh_thermostats | default([]) -%>
+<% if r.get('away_sensor', true) -%>
+<% set _ = rooms.append(r) -%>
+<% endif -%>
+<% endfor -%>
 <% if rooms | length > 0 -%>
 template:
 <% for room in rooms %>
