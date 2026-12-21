@@ -1,0 +1,55 @@
+<% set rooms = [
+    {
+        "name": "Entry/Kitchen",
+        "id_prefix": "entry_kitchen",
+    },
+    {
+        "name": "Mud Room",
+        "id_prefix": "mud_room",
+    },
+    {
+        "name": "Living Room",
+        "id_prefix": "living_room",
+    },
+    {
+        "name": "Upstairs Hall",
+        "id_prefix": "upstairs_hall",
+    },
+    {
+        "name": "Big Bedroom",
+        "id_prefix": "big_bedroom",
+    },
+    {
+        "name": "Kathryn's Room",
+        "id_prefix": "kathryns_room",
+    }
+] %>
+template:
+<% for room in rooms %>
+  - use_blueprint:
+      path: jhenkens/honeywell_wifi_thermostat_away_sensor.yaml
+      input:
+        reference_entity: climate.<< room.id_prefix >>
+    name: << room.name >> Away
+    unique_id: << room.id_prefix >>_away
+<% endfor %>
+  - binary_sensor:
+<% for room in rooms %>
+      - name: "<< room.name >> Call For Heat Delayed Off"
+        unique_id: << room.id_prefix >>_call_for_heat_delay_off
+        state: >
+          {{
+            is_state('binary_sensor.<< room.id_prefix >>_call_for_heat', 'on')
+          }}
+        delay_off:
+          seconds: 5
+<% endfor %>
+      - name: "Thermostats set to away"
+        unique_id: thermostats_set_to_away
+        state: >
+          {{
+<%- for room in rooms %>
+            is_state('binary_sensor.<< room.id_prefix >>_away', 'on')<< " and" if not loop.last else "" >>
+<%- endfor %>
+          }}
+        icon: mdi:home-export-outline
