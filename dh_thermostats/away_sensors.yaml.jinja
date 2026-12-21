@@ -1,29 +1,6 @@
-<% set rooms = [
-    {
-        "name": "Entry/Kitchen",
-        "id_prefix": "entry_kitchen",
-    },
-    {
-        "name": "Mud Room",
-        "id_prefix": "mud_room",
-    },
-    {
-        "name": "Living Room",
-        "id_prefix": "living_room",
-    },
-    {
-        "name": "Upstairs Hall",
-        "id_prefix": "upstairs_hall",
-    },
-    {
-        "name": "Big Bedroom",
-        "id_prefix": "big_bedroom",
-    },
-    {
-        "name": "Kathryn's Room",
-        "id_prefix": "kathryns_room",
-    }
-] %>
+# Rooms come from `dh_thermostats` in the host's jinja2config.yaml (Dutch Hill only; empty elsewhere)
+<% set rooms = dh_thermostats | default([]) | rejectattr('away_sensor', 'equalto', false) | list -%>
+<% if rooms | length > 0 -%>
 template:
 <% for room in rooms %>
   - use_blueprint:
@@ -53,3 +30,4 @@ template:
 <%- endfor %>
           }}
         icon: mdi:home-export-outline
+<% endif %>

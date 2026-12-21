@@ -1,33 +1,7 @@
-<% set rooms = [
-    {
-        "name": "Kathryn's Room",
-        "climate_entity": "kathryns_room_thermostat"
-    },
-    {
-        "name": "Entry / Kitchen",
-        "climate_entity": "entry_kitchen_thermostat",
-    },
-    {
-        "name": "Mud Room",
-        "climate_entity": "mud_room_thermostat",
-    },
-    {
-        "name": "Living Room",
-        "climate_entity": "living_room_thermostat",
-    },
-    {
-        "name": "Upstairs Hall",
-        "climate_entity": "upstairs_hall_thermostat",
-    },
-    {
-        "name": "Big Bedroom",
-        "climate_entity": "big_bedroom_thermostat",
-    },
-    {
-        "name": "Basement",
-        "climate_entity": "basement_thermostat",
-    }
-] %>
+# Rooms come from `dh_thermostats` in the host's jinja2config.yaml (Dutch Hill only; empty elsewhere)
+<% set all_rooms = dh_thermostats | default([]) -%>
+<% if all_rooms | length > 0 -%>
+<% set rooms = all_rooms %>
 script:
   climate_template_set_hvac_mode_zwavejs:
     description: "Respond to the set_hvac_mode call on template_climate"
@@ -102,8 +76,8 @@ script:
 
 climate:
 <% for room in rooms %>
-<%- set base_climate = "climate." + room.climate_entity %>
-<%- set id_prefix = room.climate_entity.split("_")[0:-1] | join("_") %>
+<%- set id_prefix = room.id_prefix %>
+<%- set base_climate = "climate." + id_prefix + "_thermostat" %>
 <%- set script_name = "script.climate_template_set_hvac_mode_zwavejs" %>
   - platform: climate_template
     name: << room.name >>
@@ -152,16 +126,17 @@ climate:
 template:
   - sensor:
 <%- for room in rooms %>
-<%- set availability = "availability: \"{{ states('climate." + room.climate_entity + "') not in ['unknown', 'unavailable'] }}\"" %>
-    - name: "<< room.name >> Thermostat Target Temperature"
-      unit_of_measurement: "°F"
-      device_class: "temperature"
-      state_class: "measurement"
-      unique_id: "<< room.climate_entity >>_target_temperature_template_sensor"
-      state: "{{ state_attr('climate.<< room.climate_entity >>', 'temperature') }}"
-      << availability>>
-    - name: "<< room.name >> Thermostat HVAC Action"
-      unique_id: "<< room.climate_entity >>_hvac_action_template_sensor"
-      state: "{{ state_attr('climate.<< room.climate_entity >>', 'hvac_action') }}"
-      << availability>>
+<%- set base_climate = "climate." + room.id_prefix + "_thermostat" %>
+      - name: "<< room.name >> Thermostat Target Temperature"
+        unit_of_measurement: "°F"
+        device_class: "temperature"
+        state_class: "measurement"
+        unique_id: "<< room.id_prefix >>_thermostat_target_temperature_template_sensor"
+        state: "{{ state_attr('<< base_climate >>', 'temperature') }}"
+        availability: "{{ states('<< base_climate >>') not in ['unknown', 'unavailable'] }}"
+      - name: "<< room.name >> Thermostat HVAC Action"
+        unique_id: "<< room.id_prefix >>_thermostat_hvac_action_template_sensor"
+        state: "{{ state_attr('<< base_climate >>', 'hvac_action') }}"
+        availability: "{{ states('<< base_climate >>') not in ['unknown', 'unavailable'] }}"
 <%- endfor %>
+<% endif %>
