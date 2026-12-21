@@ -74,56 +74,57 @@ script:
               target:
                 entity_id: "{{ schedule_entity }}"
 
-climate:
-<% for room in rooms %>
+template:
+  - climate:
+<%- for room in rooms %>
 <%- set id_prefix = room.id_prefix %>
 <%- set base_climate = "climate." + id_prefix + "_thermostat" %>
+<%- set schedule = "switch.schedule_" + id_prefix %>
 <%- set script_name = "script.climate_template_set_hvac_mode_zwavejs" %>
-  - platform: climate_template
-    name: << room.name >>
-    unique_id: << id_prefix >>_template_climate
-    modes:
-      - "auto"
-      - "heat"
-      - "off"
-    min_temp: 45
-    max_temp: 80
-    current_temperature_template: "{{ 'unknown' if states('<< base_climate >>') in ('unknown', 'unavailable') else (state_attr('<< base_climate >>', 'current_temperature') or 'unknown') }}"
-    target_temperature_template: "{{ 'unknown' if states('<< base_climate >>') in ('unknown', 'unavailable') else (state_attr('<< base_climate >>', 'temperature') or 'unknown') }}"
-    hvac_mode_template: "{{ 'unknown' if states('<< base_climate >>') in ('unknown', 'unavailable') else ('auto' if states('switch.schedule_<< id_prefix >>') in ('triggered', 'on') else states('<< base_climate >>')) }}"
-    hvac_action_template: "{{ 'unknown' if states('<< base_climate >>') in ('unknown', 'unavailable') else (state_attr('<< base_climate >>', 'hvac_action') or 'unknown') }}"
-    availability_template: "{{ not states('<< base_climate >>') in ('unknown', 'unavailable') }}"
-    preset_modes:
-      - "Away"
-      - "none"
-    preset_mode_template: >-
-      {% set preset_mode = (state_attr('<< base_climate >>', 'preset_mode')) %}
-      {% if preset_mode == "Energy heat" %}
-      {% set preset_mode = "Away" %}
-      {% endif %}
-      {{ 'unknown' if states('<< base_climate >>') in ('unknown', 'unavailable') else (preset_mode or 'unknown') }}
-    set_preset_mode:
-      - service: << script_name >>
-        data:
-          climate_entity: "<< base_climate >>"
-          schedule_entity: "switch.schedule_<< id_prefix >>"
-          preset_mode: "{{ preset_mode }}"
-    set_hvac_mode:
-      - service: << script_name >>
-        data:
-          climate_entity: "<< base_climate >>"
-          schedule_entity: "switch.schedule_<< id_prefix >>"
-          hvac_mode: "{{ hvac_mode }}"
-    set_temperature:
-      - service: << script_name >>
-        data:
-          climate_entity: "<< base_climate >>"
-          schedule_entity: "switch.schedule_<< id_prefix >>"
-          hvac_mode: "{{ hvac_mode }}"
-          temperature: "{{ temperature }}"
-<% endfor %>
+      - name: << room.name >>
+        unique_id: << id_prefix >>_template_climate
+        default_entity_id: climate.<< id_prefix >>
 
-template:
+        hvac_modes: "{{ ['auto', 'heat', 'off'] }}"
+        preset_modes: "{{ ['Away', 'none'] }}"
+        min_temperature: 45
+        max_temperature: 80
+        target_temperature_step: 1
+
+        availability: "{{ states('<< base_climate >>') not in ('unknown', 'unavailable') }}"
+
+        current_temperature: "{{ state_attr('<< base_climate >>', 'current_temperature') }}"
+        target_temperature: "{{ state_attr('<< base_climate >>', 'temperature') }}"
+        hvac_mode: >-
+          {{ 'auto' if states('<< schedule >>') in ('triggered', 'on')
+             else states('<< base_climate >>') }}
+        hvac_action: "{{ state_attr('<< base_climate >>', 'hvac_action') }}"
+        preset_mode: >-
+          {% set p = state_attr('<< base_climate >>', 'preset_mode') %}
+          {{ 'Away' if p == 'Energy heat' else p }}
+
+        set_preset_mode:
+          - action: << script_name >>
+            data:
+              climate_entity: "<< base_climate >>"
+              schedule_entity: "<< schedule >>"
+              preset_mode: "{{ preset_mode }}"
+        set_hvac_mode:
+          - action: << script_name >>
+            data:
+              climate_entity: "<< base_climate >>"
+              schedule_entity: "<< schedule >>"
+              hvac_mode: "{{ hvac_mode }}"
+        set_temperature:
+          # If hvac_mode is sent with the temperature, Home Assistant runs
+          # set_hvac_mode first, so hvac_mode is intentionally not passed here.
+          - action: << script_name >>
+            data:
+              climate_entity: "<< base_climate >>"
+              schedule_entity: "<< schedule >>"
+              temperature: "{{ temperature }}"
+<%- endfor %>
+
   - sensor:
 <%- for room in rooms %>
 <%- set base_climate = "climate." + room.id_prefix + "_thermostat" %>
